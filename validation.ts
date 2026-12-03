@@ -18,7 +18,7 @@ export function body(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Expected a JSON object");
   return value as Record<string, unknown>;
 }
-export function found<T>(value: T | undefined, message = "Resource not found"): T {
+export function found<T>(value: T | null | undefined, message = "Resource not found"): T {
   if (!value) throw new HttpError(404, message);
   return value;
 }

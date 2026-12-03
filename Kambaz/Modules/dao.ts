@@ -1,14 +1,14 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Database } from "../Database";
+import model from "./model";
 type Item = Database["modules"][number];
-export default function ModulesDao(db: Database) {
-  const findModulesForCourse = (courseId: string) => db.modules.filter(item => item.course === courseId);
-  const createModule = (item: Item) => { const created = { ...item, _id: uuidv4() }; db.modules.push(created); return created; };
+export default function ModulesDao() {
+  const findModulesForCourse = (courseId: string) => model.find({ course: courseId });
+  const createModule = (item: Partial<Item>) => model.create({ ...item, _id: uuidv4() });
   const updateModule = (id: string, updates: Partial<Item>) => {
-    const item = db.modules.find(item => item._id === id);
-    if (item) Object.assign(item, updates, { _id: id, course: item.course });
-    return item;
+    const { _id, course, ...fields } = updates; void _id; void course;
+    return model.findByIdAndUpdate(id, { $set: fields }, { returnDocument: "after", runValidators: true });
   };
-  const deleteModule = (id: string) => { db.modules = db.modules.filter(item => item._id !== id); };
+  const deleteModule = (id: string) => model.findByIdAndDelete(id);
   return { findModulesForCourse, createModule, updateModule, deleteModule };
 }

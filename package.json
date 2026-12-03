@@ -9,13 +9,15 @@
     "dev": "nodemon --exec tsx index.ts",
     "start": "tsx index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "seed": "tsx Kambaz/Database/seed.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-session": "^1.19.0",
+    "mongoose": "^9.13.2",
     "tsx": "^4.23.15",
     "uuid": "^14.0.3"
   },

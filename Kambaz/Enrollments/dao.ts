@@ -1,11 +1,23 @@
-import { v4 as uuidv4 } from "uuid";
-import type { Database } from "../Database";
-export default function EnrollmentsDao(db: Database) {
-  const enrollUserInCourse = (userId: string, courseId: string) => {
-    let enrollment = db.enrollments.find(e => e.user === userId && e.course === courseId);
-    if (!enrollment) { enrollment = { _id: uuidv4(), user: userId, course: courseId }; db.enrollments.push(enrollment); }
-    return enrollment;
+import model from "./model";
+import type { HydratedDocument, InferSchemaType } from "mongoose";
+import courseSchema from "../Courses/schema";
+import type { UserRecord } from "../Users/schema";
+export default function EnrollmentsDao() {
+  const findAllEnrollments = () => model.find();
+  const findCoursesForUser = async (userId: string) => {
+    const rows = await model.find({ user: userId }).populate<{ course: HydratedDocument<InferSchemaType<typeof courseSchema>> | null }>("course");
+    return rows.map(row => row.course).filter(course => course !== null);
   };
-  const unenrollUserFromCourse = (userId: string, courseId: string) => { db.enrollments = db.enrollments.filter(e => e.user !== userId || e.course !== courseId); };
-  return { enrollUserInCourse, unenrollUserFromCourse };
+  const findUsersForCourse = async (courseId: string) => {
+    const rows = await model.find({ course: courseId }).populate<{ user: HydratedDocument<UserRecord> | null }>("user");
+    return rows.map(row => row.user).filter(user => user !== null);
+  };
+  const enrollUserInCourse = (userId: string, courseId: string) => model.findOneAndUpdate(
+    { user: userId, course: courseId },
+    { $setOnInsert: { _id: `${userId}-${courseId}`, user: userId, course: courseId } },
+    { upsert: true, returnDocument: "after", runValidators: true },
+  );
+  const unenrollUserFromCourse = (user: string, course: string) => model.deleteOne({ user, course });
+  const unenrollAllUsersFromCourse = (course: string) => model.deleteMany({ course });
+  return { findAllEnrollments, findCoursesForUser, findUsersForCourse, enrollUserInCourse, unenrollUserFromCourse, unenrollAllUsersFromCourse };
 }

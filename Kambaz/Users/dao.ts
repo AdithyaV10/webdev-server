@@ -1,19 +1,27 @@
 import { v4 as uuidv4 } from "uuid";
-import type { Database, User } from "../Database";
-export default function UsersDao(db: Database) {
-  const findAllUsers = () => db.users;
-  const findUserById = (id: string) => db.users.find(u => u._id === id);
-  const findUserByUsername = (username: string) => db.users.find(u => u.username === username);
-  const findUserByCredentials = (username: string, password: string) => db.users.find(u => u.username === username && u.password === password);
-  const createUser = (user: Partial<User>) => {
-    const created: User = { username: "", password: "", firstName: "", lastName: "", email: "", role: "STUDENT", loginId: "", section: "", lastActivity: "", totalActivity: "", ...user, _id: uuidv4() };
-    db.users.push(created); return created;
+import type { User } from "../Database";
+import model from "./model";
+import enrollments from "../Enrollments/model";
+import type { UserRecord } from "./schema";
+export default function UsersDao() {
+  const findAllUsers = () => model.find().lean();
+  const findUserById = (id: string) => model.findById(id).lean();
+  const findUserByUsername = (username: string) => model.findOne({ username }).lean();
+  const findUserByCredentials = (username: string, password: string) => model.findOne({ username, password }).lean();
+  const findUsersByRole = (role: string) => model.find({ role: role as UserRecord["role"] }).lean();
+  const findUsersByPartialName = (name: string) => {
+    const regex = new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    return model.find({ $or: [{ firstName: regex }, { lastName: regex }] }).lean();
   };
+  const createUser = async (user: Partial<User>) => (await new model({ ...user, _id: uuidv4() }).save()).toObject();
   const updateUser = (id: string, updates: Partial<User>) => {
-    const user = findUserById(id);
-    if (user) Object.assign(user, updates, { _id: id });
+    const { _id, ...fields } = updates; void _id;
+    return model.findByIdAndUpdate(id, { $set: fields }, { returnDocument: "after", runValidators: true }).lean();
+  };
+  const deleteUser = async (id: string) => {
+    const user = await model.findByIdAndDelete(id);
+    if (user) await enrollments.deleteMany({ user: id });
     return user;
   };
-  const deleteUser = (id: string) => { db.users = db.users.filter(u => u._id !== id); db.enrollments = db.enrollments.filter(e => e.user !== id); };
-  return { findAllUsers, findUserById, findUserByUsername, findUserByCredentials, createUser, updateUser, deleteUser };
+  return { findAllUsers, findUserById, findUserByUsername, findUserByCredentials, findUsersByRole, findUsersByPartialName, createUser, updateUser, deleteUser };
 }
