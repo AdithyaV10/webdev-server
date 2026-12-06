@@ -1,25 +1,45 @@
 import type { Express } from "express";
-import type { Database } from "../Database";
-import ModulesDao from "./dao";
-import CoursesDao from "../Courses/dao";
-import { body, found, text } from "../../validation";
+import ModulesDao, { type ModuleEdits } from "./dao";
+import Modules from "./model";
+import { courseAccess } from "../access";
+import { body, found, HttpError, text } from "../../validation";
+
+function editableFields(value: unknown): ModuleEdits {
+  const input = body(value);
+  const fields: ModuleEdits = {};
+  if (input.name !== undefined) fields.name = text(input.name, "name");
+  for (const key of ["description"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (typeof value !== "string") throw new HttpError(400, "Invalid " + key);
+    fields[key] = value;
+  }
+  return fields;
+}
+
 export default function ModuleRoutes(app: Express) {
-  const dao = ModulesDao(), courses = CoursesDao();
+  const dao = ModulesDao();
   app.get("/api/courses/:courseId/modules", async (req, res) => {
-    const courseId = String(req.params.courseId); found(await courses.findCourseById(courseId)); res.json(await dao.findModulesForCourse(courseId));
+    const course = String(req.params.courseId);
+    await courseAccess(req, course);
+    res.json(await dao.findModulesForCourse(course));
   });
   app.post("/api/courses/:courseId/modules", async (req, res) => {
-    const courseId = String(req.params.courseId); found(await courses.findCourseById(courseId));
-    const input = body(req.body); text(input.name, "name");
-    const defaults = { description: "", lessons: [] };
-    res.json(await dao.createModule({ ...defaults, ...input, _id: "", name: text(input.name, "name"), course: courseId } as Database["modules"][number]));
+    const course = String(req.params.courseId);
+    await courseAccess(req, course, "owner");
+    const fields = editableFields(req.body);
+    res.json(await dao.createModule(course, text(fields.name, "name"), fields));
   });
   app.put("/api/modules/:moduleId", async (req, res) => {
-    const input = body(req.body); if (input.name !== undefined) text(input.name, "name");
-    delete input.editing;
-    res.json(found(await dao.updateModule(String(req.params.moduleId), input)));
+    const item = found(await Modules.findById(String(req.params.moduleId)).lean());
+    await courseAccess(req, item.course, "owner");
+    res.json(found(await dao.updateModule(item._id, editableFields(req.body))));
   });
   app.delete("/api/modules/:moduleId", async (req, res) => {
-    const id = String(req.params.moduleId); found(await dao.deleteModule(id)); res.sendStatus(200);
+    const id = String(req.params.moduleId);
+    const item = found(await Modules.findById(id).lean());
+    await courseAccess(req, item.course, "owner");
+    found(await dao.deleteModule(id));
+    res.sendStatus(200);
   });
 }

@@ -5,13 +5,14 @@ import EnrollmentsDao from "../Enrollments/dao";
 type Course = Database["courses"][number];
 export default function CoursesDao() {
   const findAllCourses = () => model.find();
+  const findOwnedCourses = (ownerId: string) => model.find({ ownerId });
   const findCourseById = (id: string) => model.findById(id);
   const findCoursesForEnrolledUser = (userId: string) => EnrollmentsDao().findCoursesForUser(userId);
-  const createCourse = (course: Partial<Course>) => model.create({ ...course, _id: uuidv4() });
+  const createCourse = (course: Partial<Course> & { ownerId: string }) => model.create({ ...course, _id: uuidv4() });
   const updateCourse = (id: string, updates: Partial<Course>) => {
     const { _id, ...fields } = updates; void _id;
     return model.findByIdAndUpdate(id, { $set: fields }, { returnDocument: "after", runValidators: true });
   };
   const deleteCourse = (id: string) => model.findByIdAndDelete(id);
-  return { findAllCourses, findCourseById, findCoursesForEnrolledUser, createCourse, updateCourse, deleteCourse };
+  return { findAllCourses, findOwnedCourses, findCourseById, findCoursesForEnrolledUser, createCourse, updateCourse, deleteCourse };
 }

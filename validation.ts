@@ -18,9 +18,9 @@ export function body(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "Expected a JSON object");
   return value as Record<string, unknown>;
 }
-export function found<T>(value: T | null | undefined, message = "Resource not found"): T {
+export function found<T>(value: T | null | undefined, message = "Resource not found"): NonNullable<T> {
   if (!value) throw new HttpError(404, message);
-  return value;
+  return value as NonNullable<T>;
 }
 export function calculate(aValue: unknown, bValue: unknown, operation: unknown) {
   const a = number(aValue, "a"), b = number(bValue, "b");

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 const schema = new mongoose.Schema({
   _id: { type: String, required: true },
+  ownerId: { type: String, ref: "UserModel", index: true },
   name: { type: String, required: true },
   number: { type: String, default: "" },
   description: { type: String, default: "" },
